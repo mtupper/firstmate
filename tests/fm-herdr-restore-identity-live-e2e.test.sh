@@ -156,7 +156,7 @@ lab_screen() { lab pane read "$1" --source visible 2>/dev/null; }
 accept_dialog() {
   local screen tries=0
   screen=$(lab_screen "$1")
-  case "$screen" in *"Enter to confirm"*) ;; *) return 0 ;; esac
+  case "$screen" in *"Enter to confirm"*|*"enter to confirm"*) ;; *) return 0 ;; esac
   case "$screen" in *"Yes, I trust this folder"*|*"Yes, I accept"*) ;; *) return 0 ;; esac
   while [ "$tries" -lt 4 ]; do
     case "$screen" in

@@ -133,7 +133,7 @@ run_sailsup() {  # <out>
 accept_dialog() {
   local screen tries=0
   screen=$(lab_screen "$1")
-  case "$screen" in *"Enter to confirm"*) ;; *) return 0 ;; esac
+  case "$screen" in *"Enter to confirm"*|*"enter to confirm"*) ;; *) return 0 ;; esac
   case "$screen" in *"Yes, I trust this folder"*|*"Yes, I accept"*) ;; *) return 0 ;; esac
   while [ "$tries" -lt 4 ]; do
     case "$screen" in
@@ -159,7 +159,7 @@ spawn sl-crew "$PROJ" --mode direct-PR --yolo off --backend herdr --harness clau
 CREW_PANE=$(sed -n 's/^herdr_pane_id=//p' "$HOME_DIR/state/sl-crew.meta")
 [ -n "$CREW_PANE" ] || fail 'spawn did not record the crewmate pane'
 crew_ready() { accept_dialog "$CREW_PANE"; lab_screen "$CREW_PANE" | grep -q 'READY'; }
-fm_test_wait_until --seconds 180 crew_ready || fail "the live crewmate never answered (claude $CLAUDE_VERSION)"
+fm_test_wait_until --seconds 180 crew_ready || fail "the live crewmate never answered (claude $CLAUDE_VERSION)"$'\n'"$(lab_screen "$CREW_PANE" | tail -15)"
 fresh=$(fm fm-permission-mode.sh task sl-crew)
 case "$fresh" in bypass*) ;; *) fail "a fresh fm-spawn launch did not read as bypass: $fresh" ;; esac
 pass "live: a fresh Claude launch reads as bypass mode ($fresh)"
@@ -195,7 +195,12 @@ lab_screen "$CREW_PANE" | grep -q 'READY' || fail 'the resumed worker does not s
 record=$(sed -n 's/^SAILSUP_RECORD: //p' "$SAILSUP_OUT")
 grep -q '^worker=sl-crew kind=ship before=reduced outcome=restored$' "$record" \
   || fail "the approval record does not show the restored worker: $(cat "$record")"
-pass "live: /sailsup resumed the same Claude session $SESSION in bypass mode ($HERDR_VERSION, claude $CLAUDE_VERSION)"
+# The idle worker resumes at an empty prompt: no turn is submitted, so its busy
+# record must read idle right away rather than wait for a Stop hook that never fires.
+crew_busy=$(cat "$HOME_DIR/state/sl-crew.busy-state" 2>/dev/null)
+case "$crew_busy" in *' state=idle '*) ;; *) fail "the restored idle worker's busy record does not read idle: $crew_busy" ;; esac
+lab_screen "$CREW_PANE" | grep -q 'esc to interrupt' && fail 'the restored idle worker is running a turn'
+pass "live: /sailsup resumed the same Claude session $SESSION in bypass mode and its busy record reads idle ($HERDR_VERSION, claude $CLAUDE_VERSION)"
 
 # --- 4. a worker parked on a permission prompt becomes a keyed blocker --------
 # shellcheck disable=SC2016 # the raw launch command expands in the agent pane
@@ -253,4 +258,8 @@ parked_done() { [ -e "$ASK_WT/sailsup-parked.txt" ]; }
 fm_test_wait_until --seconds 120 parked_done \
   || fail "the resumed worker did not continue its interrupted task in bypass mode"$'\n'"$(lab_screen "$ASK_PANE" | tail -15)"
 [ ! -e "$HOME_DIR/state/sl-ask.permission-wait" ] || fail 'the permission-wait marker outlived the restored worker'
+# The resume note is a submitted turn, so its Stop hook is what closes the record.
+ask_closed_by_stop() { grep -q ' state=idle source=claude-hook event=stop ' "$HOME_DIR/state/sl-ask.busy-state"; }
+fm_test_wait_until --seconds 60 ask_closed_by_stop \
+  || fail "the resumed note's turn was not closed by its Stop hook: $(cat "$HOME_DIR/state/sl-ask.busy-state")"
 pass "live: /sailsup declined the parked prompt, resumed session $ASK_SESSION in bypass mode, and the worker finished its turn"

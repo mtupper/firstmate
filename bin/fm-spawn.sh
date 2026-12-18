@@ -2475,7 +2475,9 @@ fi
 if [ "$KIND" != secondmate ]; then
   # Arm the semantic busy-state contract (bin/fm-busy-lib.sh) for every
   # adapter with a verified semantic source. The launch brief sent below IS a
-  # submitted turn, so the seed record is busy/fm-spawn. The minted gen is
+  # submitted turn, so the seed record is busy/fm-spawn. A --resume-session
+  # relaunch without a note submits no prompt, so no Stop hook would ever
+  # close a busy seed; it seeds idle instead. The minted gen is
   # embedded into each adapter's wiring so an event from a superseded
   # incarnation is rejected as stale. Grok stays on its isolated rendered-tail
   # fallback and standalone Kimi stays unknown until fm_busy_kimi_verified
@@ -2491,7 +2493,11 @@ if [ "$KIND" != secondmate ]; then
   esac
   case "$HARNESS" in
     claude*|opencode*|pi|pi-signed)
-      BUSY_GEN=$("$FM_ROOT/bin/fm-busy-event.sh" arm "$STATE_REAL" "$ID") || {
+      busy_arm_seed=()
+      if [ -n "$RESUME_SESSION" ] && [ -z "$RESUME_NOTE_FILE" ]; then
+        busy_arm_seed=(--state idle --event resume-no-prompt)
+      fi
+      BUSY_GEN=$("$FM_ROOT/bin/fm-busy-event.sh" arm "$STATE_REAL" "$ID" ${busy_arm_seed[@]+"${busy_arm_seed[@]}"}) || {
         echo "error: failed to arm the busy-state contract for $ID" >&2
         exit 1
       }
