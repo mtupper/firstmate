@@ -388,7 +388,11 @@ test_restore_bypass_continues_the_same_session() {
   assert_no_grep "encode launch-brief < '$dir/home/data/r1/brief.md'" "$dir/fake/literal" \
     "the brief must not be replayed into a continued conversation"
   [ "$(run_fm "$dir" fm-permission-mode.sh task r1)" = "bypass session=$SID_A" ] || fail "the worker must read bypass afterwards"
-  pass "restore-bypass: the same Claude session resumes in bypass mode"
+  # No prompt is submitted to an idle resumed worker, so no Stop hook will
+  # ever close a busy seed: the record must read idle from the start.
+  assert_grep 'state=idle' "$dir/home/state/r1.busy-state" "a restored idle worker's busy record reads idle"
+  assert_grep 'event=resume-no-prompt' "$dir/home/state/r1.busy-state" "the idle seed names the resume without a prompt"
+  pass "restore-bypass: the same Claude session resumes in bypass mode and reads idle"
 }
 
 test_restore_bypass_notes_an_interrupted_turn() {
@@ -405,7 +409,10 @@ test_restore_bypass_notes_an_interrupted_turn() {
   assert_grep "Continue your task" "$dir/home/state/b1.control-relaunch.note" "the note says to continue"
   assert_absent "$dir/home/state/b1.permission-wait" "the parked-prompt marker is cleared"
   assert_grep 'resolved: [key=permission-prompt]' "$dir/home/state/b1.status" "the parked-prompt blocker is resolved"
-  pass "restore-bypass: a parked worker is interrupted, resumed in bypass mode, and told to continue"
+  # The note is submitted as a turn, so the record reads busy until its Stop hook.
+  assert_grep 'state=busy' "$dir/home/state/b1.busy-state" "a restored worker given a note reads busy"
+  assert_grep 'event=launch-brief' "$dir/home/state/b1.busy-state" "the busy seed names the submitted note"
+  pass "restore-bypass: a parked worker is interrupted, resumed in bypass mode, told to continue, and reads busy"
 }
 
 test_restore_bypass_fails_when_bypass_is_not_proven() {

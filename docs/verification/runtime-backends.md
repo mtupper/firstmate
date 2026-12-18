@@ -619,6 +619,8 @@ After a lab stop and start the agent ran as a bare `claude --resume <id>` with `
 A `PermissionRequest` hook fired the moment `Do you want to proceed?` rendered, carrying `permission_mode` (`default` in that run) and `tool_name`, while Herdr's agent status read `blocked`; a `Notification` hook with `notification_type: permission_prompt` followed within 20 seconds.
 A single Escape declined the prompt, and no `Stop` hook fired for that turn.
 `claude --resume <id> --dangerously-skip-permissions '<question>'` continued the same conversation, answered from earlier context, showed `bypass permissions on`, and its argv carried the flag and the same id.
+Reverified 2026-12-17 on Herdr 0.8.2 with Claude Code 2.1.345: a restored worker resumed without a note seeds its busy record idle (`event=resume-no-prompt`), and a worker resumed with a note reads busy until its own `Stop` hook closes the record.
+Claude Code 2.1.345 renders its trust dialog footer as lowercase `enter to confirm`.
 Under `auto` mode the same restored worker ran `rm -rf` on a directory outside its project without any prompt, so a parked prompt is account- and mode-dependent; the guard pins Claude's default mode in its fixture to reach one deterministically.
 
 ```sh
@@ -629,10 +631,10 @@ Observed output:
 
 ```text
 ok - live: a fresh Claude launch reads as bypass mode (bypass session=none)
-ok - live: a Herdr restore resumes the worker below bypass mode and the scan reports it (reduced session=25f431d9-07f7-4c4d-ac3c-2b16f91ba76b)
-ok - live: /sailsup resumed the same Claude session 25f431d9-07f7-4c4d-ac3c-2b16f91ba76b in bypass mode (herdr 0.8.2, claude 2.1.311 (Claude Code))
+ok - live: a Herdr restore resumes the worker below bypass mode and the scan reports it (reduced session=76bf9b9b-178b-4484-85d2-fa0c1f10c8bf)
+ok - live: /sailsup resumed the same Claude session 76bf9b9b-178b-4484-85d2-fa0c1f10c8bf in bypass mode and its busy record reads idle (herdr 0.8.2, claude 2.1.345 (Claude Code))
 ok - live: a parked permission prompt became a keyed blocker naming /sailsup (blocked: [key=permission-prompt] waiting at a tool-permission prompt for Bash; it runs in default permission mode, below its launch bypass mode, so the captain's /sailsup approves restoring bypass mode for this session)
-ok - live: /sailsup declined the parked prompt, resumed session 9fdcf79b-feaf-4594-82c3-f88a6265e0eb in bypass mode, and the worker finished its turn
+ok - live: /sailsup declined the parked prompt, resumed session 7d8dac65-4284-4d9e-8530-35aad9a0b8fa in bypass mode, and the worker finished its turn
 ```
 
 That guard is the command that refreshes this record; run it after every Herdr or Claude Code upgrade.
